@@ -5,8 +5,13 @@
 #include "defs.h"
 
 volatile static int started = 0;
-
-// start() jumps here in supervisor mode on all CPUs.
+// lab10
+// 1.实现mmap和munmap这两个系统调用(声明在syscall.c,syscall.h,user.h,usys.pl),添加vm_area结构体(proc.h)
+// 2.实现sys_mmap(sysfile.c)，修改usertrap(trap)，添加了scause为12，13，15的应对情况
+// 3.修改uvmunmap()在pte不为V或者只为V的情况跳过但不报错，实现sys_munmap回收指定区域
+// 4.实现uvmgetdirty，uvmsetdirtywrite工具函数(vm.c)，用于把判断pte是否为带脏页标志，一个给pte打上可读脏页标志。
+//5.修改exit，进程退出清除所有vma并解除映射，修改fork增加复制vma数组。(proc.c)
+//  start() jumps here in supervisor mode on all CPUs.
 void
 main()
 {

@@ -15,7 +15,10 @@
 #include "sleeplock.h"
 #include "file.h"
 #include "fcntl.h"
+#include "memlayout.h"
 
+#define max(a, b) ((a) > (b) ? (a) : (b)) // lab10
+#define min(a, b) ((a) < (b) ? (a) : (b)) // lab10
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
 static int
@@ -484,3 +487,167 @@ sys_pipe(void)
   }
   return 0;
 }
+//lab10
+uint64 sys_mmap(void)
+{
+  uint64 addr;
+  int len, prot, flags, offset;
+  struct file *f;
+  struct vm_area *vma = 0;
+  struct proc *p = myproc();
+  int i;
+//规则：6个参数缺一个返回-1，flag值不为固定两个返回-1，共享映射且写回文件不给写返回-1，长度偏移为负，偏移不已页为单位返回-1.
+  if (argaddr(0, &addr) < 0 || argint(1, &len) < 0 || argint(2, &prot) < 0 || argint(3, &flags) < 0 || argfd(4, 0, &f) < 0 || argint(5, &offset) < 0)
+  {
+    return -1;
+  }
+  if (flags != MAP_SHARED && flags != MAP_PRIVATE)
+  {
+    return -1;
+  }
+  if (flags == MAP_SHARED && f->writable == 0 && (prot & PROT_WRITE))
+  {
+    return -1;
+  }
+  if (len < 0 || offset < 0 || offset % PGSIZE)
+  {
+    return -1;
+  }
+//找到一个vma数组里addr为0的并把坐标给vma
+  for (i = 0; i < NVMA; ++i)
+  {
+    if (!p->vma[i].addr)
+    {
+      vma = &p->vma[i];
+      break;
+    }
+  }
+  if (!vma)
+  {
+    return -1;
+  }
+//寻找这些数组里已经映射的位置的末尾
+  addr = MMAPMINADDR;
+  for (i = 0; i < NVMA; ++i)
+  {
+    if (p->vma[i].addr)
+    {
+      addr = max(addr, p->vma[i].addr + p->vma[i].len);
+    }
+  }
+  //找到下一页来映射
+  addr = PGROUNDUP(addr);
+  //不能侵入trapframe的位置
+  if (addr + len > TRAPFRAME)
+  {
+    return -1;
+  }
+  //填信息给vma结构体
+  vma->addr = addr;
+  vma->len = len;
+  vma->prot = prot;
+  vma->flags = flags;
+  vma->offset = offset;
+  vma->f = f;
+  filedup(f);//增加文件的引用计数
+
+  return addr;
+}
+
+uint64 sys_munmap(void)
+{
+  uint64 addr, va;
+  int len;
+  struct proc *p = myproc();
+  struct vm_area *vma = 0;
+  uint maxsz, n, n1;
+  int i;
+
+  if (argaddr(0, &addr) < 0 || argint(1, &len) < 0)
+  {
+    return -1;
+  }
+  if (addr % PGSIZE || len < 0)
+  {
+    return -1;
+  }
+
+  // find the VMA
+  for (i = 0; i < NVMA; ++i)
+  {
+    if (p->vma[i].addr && addr >= p->vma[i].addr && addr + len <= p->vma[i].addr + p->vma[i].len)
+    {
+      vma = &p->vma[i];
+      break;
+    }
+  }
+  if (!vma)
+  {
+    return -1;
+  }
+
+  if (len == 0)
+  {
+    return 0;
+  }
+
+  if ((vma->flags & MAP_SHARED))
+  {
+    // 日志文件一次能写回多大的内容
+    maxsz = ((MAXOPBLOCKS - 1 - 1 - 2) / 2) * BSIZE;
+    for (va = addr; va < addr + len; va += PGSIZE)
+    {//检查是否是脏页，如果是脏页就要写回
+      if (uvmgetdirty(p->pagetable, va) == 0)
+      {
+        continue;
+      }
+    //确认剩下的内容是否还有一页大小
+      n = min(PGSIZE, addr + len - va);
+      for (i = 0; i < n; i += n1)
+      {
+        //最大为maxsz
+        n1 = min(maxsz, n - i);
+        begin_op();
+        ilock(vma->f->ip);
+        if (writei(vma->f->ip, 1, va + i, va - vma->addr + vma->offset + i, n1) != n1)
+        {
+          iunlock(vma->f->ip);
+          end_op();
+          return -1;
+        }
+        iunlock(vma->f->ip);
+        end_op();
+      }
+    }
+  }
+  uvmunmap(p->pagetable, addr, (len - 1) / PGSIZE + 1, 1);
+  //addr是起始位置，大小为vma范围大小，说明全部清掉了，所以vma恢复最初状态
+  if (addr == vma->addr && len == vma->len)
+  {
+    vma->addr = 0;
+    vma->len = 0;
+    vma->offset = 0;
+    vma->flags = 0;
+    vma->prot = 0;
+    fileclose(vma->f);
+    vma->f = 0;
+  }
+  //首一样
+  else if (addr == vma->addr)
+  {
+    vma->addr += len;
+    vma->offset += len;
+    vma->len -= len;
+  }
+  //尾一样
+  else if (addr + len == vma->addr + vma->len)
+  {
+    vma->len -= len;
+  }
+  else
+  {
+    panic("unexpected munmap");
+  }
+  return 0;
+}
+// lab10

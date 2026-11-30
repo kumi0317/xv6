@@ -1,3 +1,4 @@
+#define NVMA 16//一个进程所记录的文件片段数量
 // Saved registers for kernel context switches.
 struct context {
   uint64 ra;
@@ -82,6 +83,18 @@ struct trapframe {
 
 enum procstate { UNUSED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
+// lab10
+// 定义vm_area结构体(记录使用mmap调用文件映射虚拟内存区域的大小，位置权限)
+struct vm_area
+{
+  uint64 addr;    // 虚拟内存位置
+  int len;        // 大小
+  int prot;       // 权限(PORT_READ,PORT_WRITE)
+  int flags;      // 映射模式(MAP_SHARD,MAP_PRIVATE)
+  int offset;     // 偏移
+  struct file *f; // 映射的文件
+};
+// lab10
 // Per-process state
 struct proc {
   struct spinlock lock;
@@ -103,4 +116,8 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+  //lab10
+  struct vm_area vma[NVMA];
+  
 };
+
