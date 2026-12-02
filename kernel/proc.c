@@ -130,6 +130,7 @@ found:
   }
 
   // process's kernel page table - lab3-2
+  //创建内核表
   p->kpagetable = proc_kpagetable(p);
   if (p->kpagetable == 0)
   {
@@ -138,6 +139,7 @@ found:
     return 0;
   }
   // Allocate a page for the process's kernel stack. - lab3-2
+  //创建内核栈
   char *pa = kalloc();
   if (pa == 0)
   {
@@ -175,7 +177,7 @@ freeproc(struct proc *p)
   p->chan = 0;
   p->killed = 0;
   p->xstate = 0;
-  // free kernel stack - lab3-2
+  // 释放内核栈- lab3-2
   if (p->kstack)
   {
     uvmunmap(p->kpagetable, p->kstack, 1, 1);
@@ -191,6 +193,7 @@ freeproc(struct proc *p)
 }
 
 // create a kernel page table for the given process - lab3-2
+//创建内核页表函数
 pagetable_t proc_kpagetable(struct proc *p)
 {
   pagetable_t kpagetable = uvmcreate();
@@ -246,15 +249,10 @@ proc_pagetable(struct proc *p)
 }
 
 // free kernel page table without freeing physical memory - lab3-2
+//循环遍历页表清除值，但是遇到叶子pte不清理，因为会清理掉公共资源
 void proc_freekpagetable(pagetable_t kpagetable)
 {
-  //    uvmunmap(kpagetable, UART0, 1, 0);
-  //    uvmunmap(kpagetable, VIRTIO0, 1, 0);
-  //    uvmunmap(kpagetable, CLINT, 0x10000 / PGSIZE, 0);
-  //    uvmunmap(kpagetable, PLIC, 0x400000 / PGSIZE, 0);
-  //    uvmunmap(kpagetable, KERNBASE, (PHYSTOP - KERNBASE) / PGSIZE, 0);
-  //    uvmunmap(kpagetable, TRAMPOLINE, 1, 0);
-  //    uvmfree(kpagetable, 0);
+  
   for (int i = 0; i < 512; i++)
   {
     pte_t pte = kpagetable[i];
@@ -292,6 +290,7 @@ uchar initcode[] = {
     0x00, 0x00, 0x00, 0x00};
 
 // Set up first user process.
+//第一个用户进程，独立的需要将用户拷贝到内核
 void userinit(void)
 {
   struct proc *p;

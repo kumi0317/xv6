@@ -123,6 +123,7 @@ void kvmmap(uint64 va, uint64 pa, uint64 sz, int perm)
 }
 
 // lab3-2
+//kvmmap写死了用内核总页表，所以自己写一个映射任意页表
 void uvmmap(pagetable_t pagetable, uint64 va, uint64 pa, uint64 sz, int perm)
 {
   if (mappages(pagetable, va, sz, pa, perm) != 0)
@@ -141,7 +142,7 @@ kvmpa(pagetable_t kpagetable, uint64 va) // lab3-2
   uint64 off = va % PGSIZE;
   pte_t *pte;
   uint64 pa;
-
+//转换为物理地址的表换成自己的内核表
   pte = walk(kpagetable, va, 0); // lab3-2
   if (pte == 0)
     panic("kvmpa");
@@ -353,6 +354,7 @@ err:
 }
 
 // copy the user page table into its kernel page table from 'begin' to 'end'  - lab3-3
+//用户页表到内核页表的拷贝函数
 int u2kvmcopy(pagetable_t upagetable, pagetable_t kpagetable, uint64 begin, uint64 end)
 {
   pte_t *pte;
