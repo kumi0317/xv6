@@ -96,7 +96,8 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
-
+//lab4-3
+//拿到两个参数，将参数值传入进程中
 uint64
 sys_sigalarm(void)
 {
@@ -113,7 +114,7 @@ sys_sigalarm(void)
 
   return 0;
 }
-
+//执行完handler执行这个跳转回原来保存的地址
 uint64
 sys_sigreturn(void)
 {
@@ -128,3 +129,4 @@ sys_sigreturn(void)
   p->trapframecopy = 0;
   return p->trapframe->a0;
 }
+//lab4-3

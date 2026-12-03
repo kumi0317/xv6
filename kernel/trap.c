@@ -77,6 +77,7 @@ usertrap(void)
     exit(-1);
 
   // give up the CPU if this is a timer interrupt.
+  //计时到了就保存加跳转
   if(which_dev == 2)
   {
     if (p->interval != 0)
