@@ -7,6 +7,7 @@
 volatile static int started = 0;
 
 // start() jumps here in supervisor mode on all CPUs.
+//修改sys_sbrk(sysproc.c)去掉growproc(proc.c)，因为growproc是会因为虚拟地址扩大而自动分配和释放物理页的，所以改成只修改sz大小的就行，修改usertrap(trap.c)处理读写缺页的情况，需要scause==13或者15的时候，通过r_stval的值得到出事的虚拟地址va，先判断va是否符合规矩，va<p->sz&&va>PGROUNDDOWN(p->trapframe->sp),分配一块物理页，然后用mappage映射va和pa。修改walkaddr(vm.c)函数,是在read/writer的时候，进入内核内核读的时候会调用copyin，copyout两个函数，这两个函数都会调用walkaddr，但是因为walkaddr是纯软件查询pa，硬件异常才会进usertrap，所以处理不了懒加载，就放到walkaddr里面处理了，处理方法和usertrap一样。
 void
 main()
 {
