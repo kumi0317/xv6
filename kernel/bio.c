@@ -190,7 +190,7 @@ bget(uint dev, uint blockno)
   panic("bget: no buffers");
 }
 
-// Return a locked buf with the contents of the indicated block.
+ // Return a locked buf with the contents of the indicated block.
 struct buf*
 bread(uint dev, uint blockno)
 {
@@ -261,6 +261,8 @@ bunpin(struct buf *b) {
   int idx = HASH(b->blockno);
   acquire(&bcache.locks[idx]);
   b->refcnt--;
+  if (b->refcnt == 0)
+    b->timestamp = ticks;
   release(&bcache.locks[idx]);
 }
 
