@@ -127,7 +127,9 @@ usertrap(void)
       {
         flags |= PTE_W | PTE_D;
       }
-
+      if(r_scause()==15&&!(vma->prot&&PROT_WRITE)){
+        goto err;
+      }
       if ((vma->prot & PROT_EXEC))
       {
         flags |= PTE_X;
